@@ -1,5 +1,5 @@
 // オフライン用: 一度開けば、電波のない現場でも起動できるようにする
-const V = 'kui-navi-iphone-v1';
+const V = 'kui-navi-iphone-v2';
 const ASSETS = ['./', './index.html', './app.js', './core.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
