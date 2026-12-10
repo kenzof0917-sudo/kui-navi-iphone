@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b52">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>杭探しと現地確認 iPhone版</title>
+<style>
+/* 野外用: 高コントラスト・大きな操作面。配色は4系統のトークンに集約 */
+:root{
+  --bg:#f3f4f1; --surface:#fff; --ink:#15201b; --muted:#5a6861; --line:#d6dcd7;
+  --accent:#0f6b52; --accent-ink:#fff; --ok:#1b7f3b; --warn:#9a5b00; --bad:#b3261e;
+  --font:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1512; --surface:#18211d; --ink:#e8efea; --muted:#9aa9a1; --line:#2a352f;
+    --accent:#4cc39b; --accent-ink:#04231a; --ok:#5fd184; --warn:#f0b55a; --bad:#ff8a80; color-scheme:dark;}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);-webkit-text-size-adjust:100%;
+  display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+header h1{font-size:16px;margin:0;font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.chip.ok::before{background:var(--ok)} .chip.warn::before{background:var(--warn)} .chip.bad::before{background:var(--bad)}
+main{flex:1;overflow-y:auto;padding:12px 16px 24px;-webkit-overflow-scrolling:touch}
+[hidden]{display:none!important}
+nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:var(--surface);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;background:none;padding:14px 4px;font-size:15px;font-weight:600;color:var(--muted);min-height:52px}
+nav button[aria-current="page"]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 0}
+button.btn,label.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600;cursor:pointer;text-align:center}
+button.btn.primary,label.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.btn.danger{color:var(--bad)}
+button.btn:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=number],select,textarea{width:100%;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+textarea{min-height:84px;resize:vertical}
+.field{display:block;margin-bottom:12px}
+.field>span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+/* ナビ */
+.target{text-align:center;transition:background .2s}
+.target.arrived{background:color-mix(in srgb,var(--ok) 18%,var(--surface));border-color:var(--ok)}
+.tname{font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.arrowwrap{height:150px;display:flex;align-items:center;justify-content:center}
+#arrow{width:130px;height:130px;transition:transform .15s linear}
+#arrow path{fill:var(--accent)}
+.target.arrived #arrow path{fill:var(--ok)}
+.dist{font-size:52px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);font-size:15px;margin-top:2px}
+.offs{font-size:20px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums}
+#radar{width:100%;aspect-ratio:1;border-radius:14px;border:1px solid var(--line);background:var(--surface);display:block}
+.note{font-size:13px;color:var(--muted)}
+/* リスト */
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.list .d{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.list li.sel .nm{color:var(--accent)}
+.rec{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.rec:first-child{border-top:0}
+.rec img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:var(--line);flex:none}
+.rec .body{flex:1;min-width:0;font-size:14px}
+.rec .t{font-weight:700;font-variant-numeric:tabular-nums}
+.rec .m{overflow-wrap:anywhere;white-space:pre-wrap}
+#preview{max-width:100%;max-height:220px;border-radius:10px;display:none;margin-bottom:12px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.show{opacity:1}
+.empty{color:var(--muted);text-align:center;padding:16px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>杭探しと現地確認 iPhone版</h1>
+  <span class="chip" id="gps">GPS待機中</span>
+</header>
+
+<main>
+  <!-- ナビ -->
+  <section id="tab-nav">
+    <div class="card target" id="tcard">
+      <div class="tname" id="tname">点が未読込です</div>
+      <div class="arrowwrap">
+        <svg id="arrow" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0 -42 L30 30 L0 14 L-30 30 Z"/></svg>
+      </div>
+      <div class="dist" id="tdist">--</div>
+      <div class="sub" id="tbear">「点・出力」タブで点を読み込みます</div>
+      <div class="offs" id="toffs"></div>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn" id="prev" type="button">◀ 前の点</button>
+      <button class="btn primary" id="near" type="button">最寄りの点</button>
+      <button class="btn" id="next" type="button">次の点 ▶</button>
+    </div>
+    <button class="btn primary" id="compass" type="button" style="width:100%;margin-bottom:12px" hidden>方位センサーを許可する (iPhone)</button>
+    <canvas id="radar" aria-label="周辺の点の位置関係"></canvas>
+    <p class="note" id="hnote">矢印はスマホを水平に持つと正確です。方位が取れない間は、北が画面の上になります。</p>
+  </section>
+
+  <!-- 記録 -->
+  <section id="tab-rec" hidden>
+    <div class="card">
+      <h2>現地確認を記録</h2>
+      <div class="note" id="recpos" style="margin-bottom:10px">位置: 取得待ち</div>
+      <label class="field"><span>対象の点</span><select id="rpoint"></select></label>
+      <label class="field"><span>区分</span>
+        <input type="text" id="rcat" list="cats" placeholder="例: 標識確認" autocomplete="off">
+        <datalist id="cats"><option value="現況確認"><option value="標識確認"><option value="境界杭確認"><option value="異常あり"><option value="その他"></datalist>
+      </label>
+      <label class="field"><span>メモ</span><textarea id="rmemo" placeholder="状況、気づいたこと"></textarea></label>
+      <img id="preview" alt="撮影した写真">
+      <div class="row">
+        <label class="btn" for="photo">📷 写真を撮る</label>
+        <button class="btn primary" id="rsave" type="button">保存</button>
+      </div>
+      <input type="file" id="photo" accept="image/*" capture="environment" hidden>
+    </div>
+    <div class="card">
+      <h2>保存済みの記録 <span id="rcount"></span></h2>
+      <div id="rlist"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="xcsv" type="button">CSV</button>
+        <button class="btn" id="xgpx" type="button">GPX</button>
+        <button class="btn primary" id="xzip" type="button">写真つきZIP</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="xshare" type="button">共有(メール・Drive等)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 点・出力 -->
+  <section id="tab-pts" hidden>
+    <div class="card">
+      <h2>点の読み込み</h2>
+      <label class="btn primary" for="pfile" style="width:100%">ファイルを選ぶ</label>
+      <input type="file" id="pfile" accept=".geojson,.json,.csv,.tsv,.txt,.gpx,.kml,.sim" hidden>
+      <p class="note">GeoJSON(EPSG:4326)、CSV(lat,lon)、GPX、KML、SIMA(.sim)に対応します。読み込むと現在の点は置き換わります。</p>
+      <label class="field"><span>SIMA(.sim)の平面直角座標系</span><select id="zone"></select></label>
+      <div class="note" id="pinfo"></div>
+    </div>
+    <div class="card">
+      <h2>設定</h2>
+      <label class="field"><span>到着とみなす距離 (m)</span><input type="number" id="thresh" inputmode="decimal" min="0.01" step="0.05"></label>
+      <label class="field" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="stamp" style="width:22px;height:22px"><span style="margin:0;font-size:15px;color:var(--ink)">写真に日時と座標を焼き込む</span></label>
+    </div>
+    <div class="card">
+      <h2>点の一覧 <span id="pcount"></span></h2>
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn" id="sortname" type="button">読込順</button>
+        <button class="btn" id="sortnear" type="button">近い順</button>
+      </div>
+      <ul class="list" id="plist"></ul>
+      <div class="row" style="margin-top:12px">
+        <button class="btn danger" id="pclear" type="button">点を全て消す</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>現在地を点として登録</h2>
+      <label class="field"><span>点名</span><input type="text" id="addname" placeholder="例: 仮点1" autocomplete="off"></label>
+      <button class="btn" id="addpt" type="button" style="width:100%">この場所を登録</button>
+    </div>
+  </section>
+</main>
+
+<nav aria-label="画面の切り替え">
+  <button type="button" data-tab="nav" aria-current="page">ナビ</button>
+  <button type="button" data-tab="rec">記録</button>
+  <button type="button" data-tab="pts">点・出力</button>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
